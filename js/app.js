@@ -128,7 +128,7 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 async function detectCityAndDistrict(lat, lng) {
   // 1. Önce sunucumuz üzerinden güvenilir ters jeokodlama yap (CORS / Adblocker engeline takılmaz)
   try {
-    const res = await fetch(`/api/nobetci-eczane/reverse-geo?lat=${lat}&lng=${lng}`);
+    const res = await fetch(`https://app.melihkarasu.com/api/nobetci-eczane/reverse-geo?lat=${lat}&lng=${lng}`);
     if (res.ok) {
       const data = await res.json();
       if (data.success && data.province) {
@@ -407,21 +407,33 @@ async function loadCities() {
   const citySelect = document.getElementById('select-city');
   if (!citySelect) return;
 
+  let loaded = false;
   try {
-    const res = await fetch('/api/nobetci-eczane/cities');
-    const data = await res.json();
-
-    if (data.success && Array.isArray(data.cities)) {
-      allCities = data.cities;
-      citySelect.innerHTML = allCities.map(c => 
-        `<option value="${c.slug}" ${c.slug === selectedCitySlug ? 'selected' : ''}>📍 ${c.name} (${c.plateCode})</option>`
-      ).join('');
-
-      await loadDistricts(selectedCitySlug);
+    const res = await fetch('https://app.melihkarasu.com/api/nobetci-eczane/cities');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.cities) && data.cities.length > 0) {
+        allCities = data.cities;
+        loaded = true;
+      }
     }
   } catch(e) {
-    console.error('İller yüklenemedi:', e);
+    console.warn('Canlı il listesi çekilemedi, yerleşik 81 il listesi kullanılıyor:', e);
   }
+
+  if (!loaded) {
+    allCities = CITY_CENTERS.map((c, i) => ({
+      slug: c.slug,
+      name: c.name,
+      plateCode: String(i + 1).padStart(2, '0')
+    }));
+  }
+
+  citySelect.innerHTML = allCities.map(c => 
+    `<option value="${c.slug}" ${c.slug === selectedCitySlug ? 'selected' : ''}>📍 ${c.name} (${c.plateCode || '--'})</option>`
+  ).join('');
+
+  await loadDistricts(selectedCitySlug);
 }
 
 async function loadDistricts(citySlug) {
@@ -431,7 +443,7 @@ async function loadDistricts(citySlug) {
   districtSelect.innerHTML = '<option value="">İlçeler Yükleniyor...</option>';
 
   try {
-    const res = await fetch(`/api/nobetci-eczane/districts?city=${encodeURIComponent(citySlug)}`);
+    const res = await fetch(`https://app.melihkarasu.com/api/nobetci-eczane/districts?city=${encodeURIComponent(citySlug)}`);
     const data = await res.json();
 
     if (data.success && Array.isArray(data.districts)) {
@@ -496,7 +508,7 @@ async function fetchDutyPharmacies(autoFit = false) {
   if (cityLabelEl) cityLabelEl.innerText = `${cityName} Genelinde`;
 
   try {
-    let url = `/api/nobetci-eczane?city=${encodeURIComponent(selectedCitySlug)}`;
+    let url = `https://app.melihkarasu.com/api/nobetci-eczane?city=${encodeURIComponent(selectedCitySlug)}`;
     if (selectedDistrictSlug) {
       url += `&district=${encodeURIComponent(selectedDistrictSlug)}`;
     }
